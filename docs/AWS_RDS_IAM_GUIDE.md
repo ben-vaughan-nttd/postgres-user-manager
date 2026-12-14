@@ -94,7 +94,12 @@ export AWS_REGION=us-east-1
 # AWS Credentials (if not using instance profile/role)
 export AWS_ACCESS_KEY_ID=your_access_key
 export AWS_SECRET_ACCESS_KEY=your_secret_key
+
+# Generate a fresh IAM token after AWS credentials are available.
+export POSTGRES_IAM_TOKEN="$(aws rds generate-db-auth-token --hostname "$POSTGRES_HOST" --port "$POSTGRES_PORT" --region "$AWS_REGION" --username "$POSTGRES_USER")"
 ```
+
+The CLI requires `POSTGRES_IAM_TOKEN` whenever `POSTGRES_IAM_AUTH=true`. It does not generate or refresh IAM tokens. Generate a fresh token externally and supply it in this environment variable before invoking the CLI; missing tokens produce a clear error before a database connection is opened.
 
 ## User Configuration
 
@@ -215,9 +220,9 @@ For service accounts that don't need direct login:
 
 ## Application Integration
 
-### 1. IAM Token Generation
+### 1. IAM Token Generation (External to This CLI)
 
-In your application, generate IAM authentication tokens:
+The CLI does not generate IAM authentication tokens. If an application invokes the CLI, it must generate and provide a fresh token through `POSTGRES_IAM_TOKEN`:
 
 ```go
 // Example for Go applications

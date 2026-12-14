@@ -104,7 +104,7 @@ The tool supports both traditional password authentication and AWS RDS IAM datab
 | `POSTGRES_USER` | Database username | `postgres` | No |
 | `POSTGRES_SSLMODE` | SSL mode | `require` | No |
 | `POSTGRES_IAM_AUTH` | Enable IAM auth | `true` | **Yes** |
-| `POSTGRES_IAM_TOKEN` | IAM auth token | - | No (auto-generated) |
+| `POSTGRES_IAM_TOKEN` | IAM auth token | - | **Yes** (must be generated and supplied externally) |
 | `AWS_REGION` | AWS region | `us-east-1` | **Yes** |
 | `AWS_ACCESS_KEY_ID` | AWS access key | - | No (if using IAM role) |
 | `AWS_SECRET_ACCESS_KEY` | AWS secret key | - | No (if using IAM role) |
@@ -130,7 +130,11 @@ export POSTGRES_USER=your_admin_user
 export POSTGRES_SSLMODE=require
 export POSTGRES_IAM_AUTH=true
 export AWS_REGION=us-east-1
+# Generate a fresh token with the AWS CLI and export its output before running the tool.
+export POSTGRES_IAM_TOKEN="$(aws rds generate-db-auth-token --hostname "$POSTGRES_HOST" --port "$POSTGRES_PORT" --region "$AWS_REGION" --username "$POSTGRES_USER")"
 ```
+
+The CLI requires `POSTGRES_IAM_TOKEN` when IAM authentication is enabled. It does not generate tokens; token generation and refresh remain the caller's responsibility.
 
 ## Configuration File
 
@@ -395,7 +399,7 @@ postgres-user-manager drop-user myuser --dry-run
 
 #### List Users
 
-List all database users:
+User listing is not implemented yet. The command exits with an explicit unsupported error before opening a database connection:
 
 ```bash
 postgres-user-manager list-users

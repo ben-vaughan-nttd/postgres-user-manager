@@ -21,28 +21,22 @@ type Manager struct {
 }
 
 const (
-  msgDryRunExecuteQuery = "DRY RUN: Would execute query"
+	msgDryRunExecuteQuery = "DRY RUN: Would execute query"
 )
 
 // NewManager creates a new database manager with support for IAM authentication
 func NewManager(conn *structs.DatabaseConnection, logger *logrus.Logger, dryRun bool) (*Manager, error) {
 	var connStr string
-	
+
 	if conn.IAMAuth {
-		// For IAM authentication, use the IAM token as password
-		// Note: In a real implementation, you'd generate the IAM token using AWS SDK
-		logger.Info("Setting up database connection with IAM authentication")
-		
-		password := conn.IAMToken
-		if password == "" {
-			// In production, you would generate the IAM token here using AWS SDK
-			// For now, we'll use a placeholder to indicate IAM auth is being used
-			logger.Warn("IAM token not provided - in production this would be generated using AWS SDK")
-			password = "PLACEHOLDER_IAM_TOKEN"
+		if conn.IAMToken == "" {
+			return nil, fmt.Errorf("IAM token is required for IAM database authentication")
 		}
-		
+		// For IAM authentication, use the IAM token as password
+		logger.Info("Setting up database connection with IAM authentication")
+
 		connStr = fmt.Sprintf("host=%s port=%d user=%s password=%s dbname=%s sslmode=%s",
-			conn.Host, conn.Port, conn.Username, password, conn.Database, conn.SSLMode)
+			conn.Host, conn.Port, conn.Username, conn.IAMToken, conn.Database, conn.SSLMode)
 	} else {
 		// Traditional password authentication
 		logger.Info("Setting up database connection with password authentication")
@@ -144,14 +138,14 @@ func (m *Manager) buildCreateUserQuery(user *structs.UserConfig, redactPassword 
 			}
 		}
 	}
-	
+
 	// Add LOGIN/NOLOGIN based on CanLogin setting
 	if user.CanLogin {
 		query += " LOGIN"
 	} else {
 		query += " NOLOGIN"
 	}
-	
+
 	// Set connection limit if specified
 	if user.ConnectionLimit != 0 {
 		if user.ConnectionLimit == -1 {
@@ -160,16 +154,16 @@ func (m *Manager) buildCreateUserQuery(user *structs.UserConfig, redactPassword 
 			query += fmt.Sprintf(" CONNECTION LIMIT %d", user.ConnectionLimit)
 		}
 	}
-	
+
 	return query
 }
 
 // grantRDSIAMRole grants the rds_iam role to a user for IAM authentication
 func (m *Manager) grantRDSIAMRole(username string) error {
 	m.logger.WithField("username", username).Info("Granting rds_iam role for IAM authentication")
-	
+
 	query := fmt.Sprintf("GRANT rds_iam TO %s", m.quoteIdentifier(username))
-	
+
 	if m.dryRun {
 		m.logger.WithField("query", query).Info(msgDryRunExecuteQuery)
 		return nil
@@ -178,7 +172,7 @@ func (m *Manager) grantRDSIAMRole(username string) error {
 	if _, err := m.db.Exec(query); err != nil {
 		return fmt.Errorf("failed to grant rds_iam role: %w", err)
 	}
-	
+
 	m.logger.WithField("username", username).Info("Successfully granted rds_iam role")
 	return nil
 }
@@ -230,7 +224,7 @@ func (m *Manager) CreateGroup(group *structs.GroupConfig) error {
 
 	// Build CREATE ROLE query
 	query := fmt.Sprintf("CREATE ROLE %s", m.quoteIdentifier(group.Name))
-	
+
 	if group.Inherit {
 		query += " INHERIT"
 	} else {
@@ -389,7 +383,7 @@ func (m *Manager) RemoveUserFromGroup(username, groupName string) error {
 func (m *Manager) UserExists(username string) (bool, error) {
 	// Use pg_roles instead of pg_user to include both login and nologin users
 	query := "SELECT 1 FROM pg_roles WHERE rolname = $1"
-	
+
 	var exists int
 	err := m.db.QueryRow(query, username).Scan(&exists)
 	if err == sql.ErrNoRows {
@@ -398,14 +392,14 @@ func (m *Manager) UserExists(username string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	
+
 	return true, nil
 }
 
 // GroupExists checks if a group/role exists in the database
 func (m *Manager) GroupExists(groupName string) (bool, error) {
 	query := "SELECT 1 FROM pg_roles WHERE rolname = $1"
-	
+
 	var exists int
 	err := m.db.QueryRow(query, groupName).Scan(&exists)
 	if err == sql.ErrNoRows {
@@ -414,7 +408,7 @@ func (m *Manager) GroupExists(groupName string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	
+
 	return true, nil
 }
 
@@ -444,7 +438,7 @@ func (m *Manager) GetUserInfo(username string) (*structs.DatabaseUser, error) {
 		JOIN pg_roles r ON m.roleid = r.oid 
 		JOIN pg_roles u ON m.member = u.oid 
 		WHERE u.rolname = $1`
-	
+
 	rows, err := m.db.Query(groupQuery, username)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get user groups: %w", err)
@@ -469,7 +463,7 @@ func (m *Manager) GetUserInfo(username string) (*structs.DatabaseUser, error) {
 // SyncConfiguration synchronizes the database state with the configuration
 func (m *Manager) SyncConfiguration(config *structs.Config) (*structs.SyncResult, error) {
 	m.logger.Info("Starting configuration synchronization")
-	
+
 	result := &structs.SyncResult{}
 
 	// Create groups first (since users might depend on them)

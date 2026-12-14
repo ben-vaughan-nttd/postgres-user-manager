@@ -1,7 +1,7 @@
 # Multi-stage build.
 # The builder (golang:<version>, Debian trixie) and runtime-base (debian:trixie-slim)
 # must share a glibc: pg_query_go requires CGO, so the binary is dynamically linked.
-FROM golang:1.27.4 AS builder
+FROM golang:1.27.5 AS builder
 
 WORKDIR /src
 

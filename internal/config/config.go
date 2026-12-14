@@ -82,24 +82,25 @@ func (m *Manager) GetDatabaseConnection() (*structs.DatabaseConnection, error) {
 	// Validate required fields based on authentication method
 	if conn.IAMAuth {
 		m.logger.Info("Using IAM authentication for database connection")
-		
+		conn.IAMToken = os.Getenv("POSTGRES_IAM_TOKEN")
+		if conn.IAMToken == "" {
+			return nil, fmt.Errorf("POSTGRES_IAM_TOKEN environment variable is required for IAM authentication")
+		}
+
 		// For IAM auth, we need AWS region and proper SSL
 		if conn.AWSRegion == "" {
 			return nil, fmt.Errorf("AWS_REGION environment variable is required for IAM authentication")
 		}
-		
+
 		// Force SSL for IAM authentication
 		if conn.SSLMode == "disable" {
 			m.logger.Warn("Forcing SSL mode to 'require' for IAM authentication")
 			conn.SSLMode = "require"
 		}
-		
-		// IAM token can be provided or will be generated
-		conn.IAMToken = os.Getenv("POSTGRES_IAM_TOKEN")
-		
+
 	} else {
 		m.logger.Info("Using password authentication for database connection")
-		
+
 		// For password auth, password is required
 		if conn.Password == "" {
 			return nil, fmt.Errorf("POSTGRES_PASSWORD environment variable is required for password authentication")
@@ -107,12 +108,12 @@ func (m *Manager) GetDatabaseConnection() (*structs.DatabaseConnection, error) {
 	}
 
 	m.logger.WithFields(logrus.Fields{
-		"host":      conn.Host,
-		"port":      conn.Port,
-		"database":  conn.Database,
-		"username":  conn.Username,
-		"sslmode":   conn.SSLMode,
-		"iam_auth":  conn.IAMAuth,
+		"host":       conn.Host,
+		"port":       conn.Port,
+		"database":   conn.Database,
+		"username":   conn.Username,
+		"sslmode":    conn.SSLMode,
+		"iam_auth":   conn.IAMAuth,
 		"aws_region": conn.AWSRegion,
 	}).Info("Database connection configuration loaded")
 
@@ -140,7 +141,7 @@ func (m *Manager) SaveConfig(config *structs.Config, configPath string) error {
 func (m *Manager) InitializeViper() {
 	viper.SetEnvPrefix("PUM") // PostgreSQL User Manager
 	viper.AutomaticEnv()
-	
+
 	// Set default values
 	viper.SetDefault("config.path", "./config.json")
 	viper.SetDefault("log.level", "info")

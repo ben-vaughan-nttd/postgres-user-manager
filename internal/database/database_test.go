@@ -1,9 +1,11 @@
 package database
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/ben-vaughan-nttd/postgres-user-manager/internal/structs"
+	"github.com/sirupsen/logrus"
 )
 
 func TestNewManager(t *testing.T) {
@@ -43,6 +45,14 @@ func TestNewManagerWithInvalidConnection(t *testing.T) {
 	_, err := NewManager(invalidConn, setup.Logger, false)
 	if err == nil {
 		t.Fatal("Expected error with invalid connection details")
+	}
+}
+
+func TestNewManagerRequiresIAMTokenBeforeConnecting(t *testing.T) {
+	conn := &structs.DatabaseConnection{IAMAuth: true}
+	_, err := NewManager(conn, logrus.New(), false)
+	if err == nil || !strings.Contains(err.Error(), "IAM token is required") {
+		t.Fatalf("expected missing IAM token error, got %v", err)
 	}
 }
 
