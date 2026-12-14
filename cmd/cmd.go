@@ -84,7 +84,7 @@ Authentication Options:
   
   IAM Authentication (AWS RDS Aurora):
     POSTGRES_IAM_AUTH   - Set to true
-    POSTGRES_IAM_TOKEN  - IAM auth token (optional, can be auto-generated)
+    POSTGRES_IAM_TOKEN  - IAM auth token (required; generate and provide it externally)
     AWS_REGION          - AWS region (required for IAM auth)
     AWS_ACCESS_KEY_ID   - AWS credentials (if not using instance profile)
     AWS_SECRET_ACCESS_KEY - AWS credentials (if not using instance profile)`,
@@ -132,7 +132,7 @@ Authentication Options:
 
 	listUsersCmd := &cobra.Command{
 		Use:   "list-users",
-		Short: "List all database users",
+		Short: "List database users (not implemented)",
 		RunE:  app.runListUsers,
 	}
 
@@ -372,31 +372,7 @@ func (a *cliApp) runDropUser(cmd *cobra.Command, args []string) error {
 
 // runListUsers handles the list-users command.
 func (a *cliApp) runListUsers(cmd *cobra.Command, args []string) error {
-	a.logger.Info("Listing users")
-
-	// Get database connection
-	configManager := config.NewManager(a.logger)
-	dbConn, err := configManager.GetDatabaseConnection()
-	if err != nil {
-		return fmt.Errorf("failed to get database connection: %w", err)
-	}
-
-	// Initialize database manager
-	dbManager, err := a.deps.newManager(dbConn, a.logger, a.dryRun)
-	if err != nil {
-		return fmt.Errorf("failed to initialize database manager: %w", err)
-	}
-	defer func() {
-		if closeErr := dbManager.Close(); closeErr != nil {
-			a.logger.WithError(closeErr).Warn("Failed to close database manager")
-		}
-	}()
-
-	// This would require implementing a ListUsers method in the database manager
-	// For now, we'll just indicate that this is a placeholder
-	fmt.Println("User listing functionality to be implemented")
-
-	return nil
+	return errors.New("list-users is not implemented")
 }
 
 // runValidate handles the validate command.

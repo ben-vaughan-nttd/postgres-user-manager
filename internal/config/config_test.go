@@ -2,6 +2,7 @@ package config
 
 import (
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/ben-vaughan-nttd/postgres-user-manager/internal/structs"
@@ -181,34 +182,46 @@ func TestSaveConfig(t *testing.T) {
 func TestGetDatabaseConnectionWithIAM(t *testing.T) {
 	logger := logrus.New()
 	logger.SetLevel(logrus.ErrorLevel)
-	
+
 	manager := NewManager(logger)
-	
+
 	// Set environment variables for IAM authentication
 	t.Setenv("POSTGRES_IAM_AUTH", "true")
 	t.Setenv("AWS_REGION", "us-west-2")
 	t.Setenv("POSTGRES_USER", "iam_user")
 	t.Setenv("POSTGRES_HOST", "test.cluster-xxx.us-west-2.rds.amazonaws.com")
-	
+	t.Setenv("POSTGRES_IAM_TOKEN", "test-iam-token")
+
 	conn, err := manager.GetDatabaseConnection()
 	if err != nil {
 		t.Fatalf("Failed to get IAM database connection: %v", err)
 	}
-	
+
 	if !conn.IAMAuth {
 		t.Error("Expected IAMAuth to be true")
 	}
-	
+
 	if conn.AWSRegion != "us-west-2" {
 		t.Errorf("Expected AWS region 'us-west-2', got '%s'", conn.AWSRegion)
 	}
-	
+
 	if conn.Username != "iam_user" {
 		t.Errorf("Expected username 'iam_user', got '%s'", conn.Username)
 	}
-	
+
 	if conn.SSLMode != "require" {
 		t.Errorf("Expected SSL mode 'require' for IAM, got '%s'", conn.SSLMode)
+	}
+}
+
+func TestGetDatabaseConnectionRequiresIAMToken(t *testing.T) {
+	t.Setenv("POSTGRES_IAM_AUTH", "true")
+	t.Setenv("POSTGRES_IAM_TOKEN", "")
+	manager := NewManager(logrus.New())
+
+	_, err := manager.GetDatabaseConnection()
+	if err == nil || !strings.Contains(err.Error(), "POSTGRES_IAM_TOKEN") {
+		t.Fatalf("expected missing IAM token error, got %v", err)
 	}
 }
 
@@ -337,12 +350,12 @@ func TestNewManager(t *testing.T) {
 func TestInitializeViper(t *testing.T) {
 	logger := logrus.New()
 	logger.SetLevel(logrus.ErrorLevel)
-	
+
 	manager := NewManager(logger)
-	
+
 	// Test InitializeViper function
 	manager.InitializeViper()
-	
+
 	// This function mainly sets up viper configuration
 	// We can't easily test the internal state without coupling to viper internals
 	// But we can ensure it doesn't panic and runs successfully

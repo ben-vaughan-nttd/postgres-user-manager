@@ -116,6 +116,33 @@ func assertNoLeak(t *testing.T, forbidden []string, outputs ...string) {
 	}
 }
 
+func TestListUsersFailsBeforeDatabaseConnection(t *testing.T) {
+	managerCalled := false
+	var stdout, stderr bytes.Buffer
+	deps := cliDeps{
+		isTerminal: func(io.Reader) bool { return false },
+		newManager: func(*structs.DatabaseConnection, *logrus.Logger, bool) (userManager, error) {
+			managerCalled = true
+			return &fakeUserManager{}, nil
+		},
+	}
+	root := newRootCommand(deps)
+	root.SetArgs([]string{"list-users"})
+	root.SetOut(&stdout)
+	root.SetErr(&stderr)
+
+	err := root.Execute()
+	if err == nil || !strings.Contains(err.Error(), "list-users is not implemented") {
+		t.Fatalf("expected explicit unsupported error, got %v", err)
+	}
+	if managerCalled {
+		t.Fatal("list-users must fail before initializing a database connection")
+	}
+	if strings.Contains(stdout.String(), "User listing functionality to be implemented") {
+		t.Fatalf("unsupported list-users command wrote misleading success output: %q", stdout.String())
+	}
+}
+
 func TestCreateUserRejectsRemovedPasswordFlags(t *testing.T) {
 	sentinel := "Sup3rS3cr3tFlagVal99"
 	forbidden := []string{sentinel, "Sup3rS3cr3t", "FlagVal99"}
